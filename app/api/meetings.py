@@ -100,6 +100,60 @@ def api_get_participants(
     return [ParticipantResponse.model_validate(p) for p in participants]
 
 
+from pydantic import BaseModel, Field
+from app.ai.translator import GeminiTranslator
+
+
+class TranscriptItem(BaseModel):
+    speaker: str = Field(..., max_length=80)
+    text: str = Field(..., min_length=1, max_length=1500)
+
+
+class MeetingSummaryRequest(BaseModel):
+    transcript: List[TranscriptItem] = Field(..., min_length=1, max_length=200)
+
+
+class MeetingSummaryResponse(BaseModel):
+    meeting_code: str
+    summary: str
+
+
+@router.post("/{meeting_code}/summarize", response_model=MeetingSummaryResponse)
+async def api_summarize_meeting(
+    meeting_code: str,
+    payload: MeetingSummaryRequest,
+    db: Session = Depends(get_db),
+) -> MeetingSummaryResponse:
+    """Generate a concise AI meeting summary + action items from client-provided transcript.
+
+    Privacy: Transcripts are processed in memory only and NEVER persisted in PostgreSQL.
+    """
+    meeting = get_meeting_by_code(db, meeting_code)
+    current_settings = get_settings()
+    translator = GeminiTranslator(current_settings)
+    client = translator._get_client()
+
+    lines = "\n".join(f"- {item.speaker}: {item.text}" for item in payload.transcript)
+    prompt = (
+        "Summarize this live bilingual (Tamil/Tanglish & English) meeting concisely in English.\n"
+        "Include:\n"
+        "1. Key Discussion Points (bullet list)\n"
+        "2. Decisions & Action Items (bullet list)\n"
+        "Keep it brief, accurate, and preserve technical terms.\n\n"
+        f"Transcript:\n{lines}"
+    )
+
+    from google.genai import types
+
+    response = await client.aio.models.generate_content(
+        model=current_settings.gemini_model,
+        contents=prompt,
+        config=types.GenerateContentConfig(temperature=0.2, max_output_tokens=512),
+    )
+    summary_text = (response.text or "No summary generated.").strip()
+    return MeetingSummaryResponse(meeting_code=meeting.meeting_code, summary=summary_text)
+
+
 @router.get("/{meeting_code}/livekit-token", response_model=LiveKitTokenResponse)
 def api_get_livekit_token(
     meeting_code: str,
