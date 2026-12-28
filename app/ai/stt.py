@@ -60,13 +60,13 @@ class GroqWhisperSTT:
         client = self._get_client()
 
         # Language mapping:
-        # For pure Tamil ('ta'), explicitly pass language='ta'.
+        # Explicit ISO codes for Tamil/Hindi/Telugu/Malayalam/Kannada/English.
         # For Tanglish ('tanglish'), omit forced language so Whisper handles code-switching better.
-        # For English ('en'), explicitly pass language='en'.
         whisper_lang: Optional[str] = None
         prompt = ENGLISH_PROMPT
-        if source_language == "ta":
-            whisper_lang = "ta"
+        indic_codes = ("ta", "hi", "te", "ml", "kn")
+        if source_language in indic_codes:
+            whisper_lang = source_language
             prompt = TANGLISH_PROMPT
         elif source_language == "tanglish":
             whisper_lang = None

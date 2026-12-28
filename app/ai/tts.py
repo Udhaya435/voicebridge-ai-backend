@@ -198,16 +198,17 @@ class TTSRouter:
                 message=f"Unsupported English TTS provider '{provider}'.",
             )
 
-        if target_language in ("ta", "tanglish"):
+        if target_language in ("ta", "tanglish", "hi", "te", "ml", "kn"):
             provider = self.settings.tamil_tts_provider.lower()
+            tts_lang = "ta" if target_language == "tanglish" else target_language
             if provider == "indic_tts":
-                return await self.tamil_indic.synthesize(cleaned, language="ta")
+                return await self.tamil_indic.synthesize(cleaned, language=tts_lang)
             if provider == "piper":
                 return await self.tamil_piper.synthesize(cleaned)
             raise TranslationPipelineError(
                 stage="tts",
                 code="UNSUPPORTED_TTS_PROVIDER",
-                message=f"Unsupported Tamil TTS provider '{provider}'.",
+                message=f"Unsupported Indic TTS provider '{provider}'.",
             )
 
         raise TranslationPipelineError(

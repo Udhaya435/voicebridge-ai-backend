@@ -122,11 +122,10 @@ class MeetingAudioRouter:
 
         for recipient in recipients:
             # Verify recipient should receive this target language direction.
-            # If the recipient explicitly speaks the same language as the translated output,
-            # or in a 2-person meeting where sender translates to recipient's input_language:
+            indic_langs = ("ta", "tanglish", "hi", "te", "ml", "kn")
             if recipient.input_language == "en" and target_language != "en":
                 continue
-            if recipient.input_language in ("ta", "tanglish") and target_language not in ("ta", "tanglish"):
+            if recipient.input_language in indic_langs and target_language not in indic_langs:
                 continue
 
             meta_sent = await recipient.send_json_safe(

@@ -283,7 +283,15 @@ async def translation_websocket(
                     valid_pairs = {
                         ("ta", "en"),
                         ("tanglish", "en"),
+                        ("hi", "en"),
+                        ("te", "en"),
+                        ("ml", "en"),
+                        ("kn", "en"),
                         ("en", "ta"),
+                        ("en", "hi"),
+                        ("en", "te"),
+                        ("en", "ml"),
+                        ("en", "kn"),
                     }
                     if (new_in, new_out) in valid_pairs:
                         conn.input_language = new_in

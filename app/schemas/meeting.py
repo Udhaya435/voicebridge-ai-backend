@@ -4,7 +4,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-SupportedLanguage = Literal["ta", "tanglish", "en"]
+SupportedLanguage = Literal["ta", "tanglish", "hi", "te", "ml", "kn", "en"]
+INDIC_LANGUAGES = ("ta", "tanglish", "hi", "te", "ml", "kn")
 AudioQuality = Literal["low", "standard", "high"]
 ParticipantRole = Literal["host", "participant"]
 ConnectionStatus = Literal["connected", "reconnecting", "disconnected", "left"]
@@ -86,10 +87,10 @@ class MeetingJoinRequest(BaseModel):
         src = info.data.get("input_language")
         if src == v:
             raise ValueError("Input language and output language must be different.")
-        if src in ("ta", "tanglish") and v != "en":
-            raise ValueError("Tamil/Tanglish input must translate to English ('en').")
-        if src == "en" and v not in ("ta", "tanglish"):
-            raise ValueError("English input must translate to Tamil ('ta').")
+        if src in INDIC_LANGUAGES and v != "en":
+            raise ValueError("Indic language input must translate to English ('en').")
+        if src == "en" and v not in INDIC_LANGUAGES:
+            raise ValueError("English input must translate to a supported Indic language.")
         return v
 
 

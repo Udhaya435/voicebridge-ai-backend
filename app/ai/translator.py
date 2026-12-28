@@ -15,8 +15,24 @@ TECHNICAL_TERMS = (
     "PostgreSQL, deployment, server, software, developer"
 )
 
-SYSTEM_PROMPT_TA_TO_EN = f"""You are a real-time simultaneous voice translator in a live software engineering meeting.
-Translate the speaker's Tamil or Tanglish (code-switched Tamil + English) utterance into natural, clear, conversational English.
+LANGUAGE_NAMES = {
+    "ta": "Tamil",
+    "tanglish": "Tanglish (code-switched Tamil + English)",
+    "hi": "Hindi",
+    "te": "Telugu",
+    "ml": "Malayalam",
+    "kn": "Kannada",
+    "en": "English",
+}
+
+
+def _build_system_prompt(source_language: str, target_language: str) -> str:
+    src_name = LANGUAGE_NAMES.get(source_language, source_language)
+    tgt_name = LANGUAGE_NAMES.get(target_language, target_language)
+
+    if source_language in ("ta", "tanglish", "hi", "te", "ml", "kn") and target_language == "en":
+        return f"""You are a real-time simultaneous voice translator in a live software engineering meeting.
+Translate the speaker's {src_name} utterance into natural, clear, conversational English.
 
 Rules:
 - Preserve exact meaning, tone, and intent.
@@ -26,15 +42,22 @@ Rules:
 - If the input is empty or pure noise, return an empty string.
 """
 
-SYSTEM_PROMPT_EN_TO_TA = f"""You are a real-time simultaneous voice translator in a live software engineering meeting.
-Translate the speaker's English utterance into natural, clear, spoken Tamil (using Tamil script).
+    if source_language == "en" and target_language in ("ta", "tanglish", "hi", "te", "ml", "kn"):
+        return f"""You are a real-time simultaneous voice translator in a live software engineering meeting.
+Translate the speaker's English utterance into natural, clear, spoken {tgt_name} (using native script suitable for TTS).
 
 Rules:
-- Preserve exact meaning, tone, and intent in conversational spoken Tamil suitable for TTS.
-- Keep technical software terms in English where natural for Tamil developers (e.g. {TECHNICAL_TERMS}).
-- Output ONLY the translated Tamil sentence(s). No quotes, no explanations, no transliteration notes.
+- Preserve exact meaning, tone, and intent in conversational spoken {tgt_name}.
+- Keep technical software terms in English where natural for developers (e.g. {TECHNICAL_TERMS}).
+- Output ONLY the translated {tgt_name} sentence(s). No quotes, no explanations, no transliteration notes.
 - If the input is empty or pure noise, return an empty string.
 """
+
+    raise TranslationPipelineError(
+        stage="translation",
+        code="UNSUPPORTED_LANGUAGE_PAIR",
+        message=f"Unsupported translation pair: {source_language} -> {target_language}.",
+    )
 
 
 class GeminiTranslator:
@@ -67,16 +90,7 @@ class GeminiTranslator:
 
         client = self._get_client()
 
-        if source_language in ("ta", "tanglish") and target_language == "en":
-            system_instruction = SYSTEM_PROMPT_TA_TO_EN
-        elif source_language == "en" and target_language in ("ta", "tanglish"):
-            system_instruction = SYSTEM_PROMPT_EN_TO_TA
-        else:
-            raise TranslationPipelineError(
-                stage="translation",
-                code="UNSUPPORTED_LANGUAGE_PAIR",
-                message=f"Unsupported translation pair: {source_language} -> {target_language}.",
-            )
+        system_instruction = _build_system_prompt(source_language, target_language)
 
         try:
             from google.genai import types
