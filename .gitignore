@@ -17,10 +17,10 @@ env/
 .ruff_cache/
 *.egg-info/
 
-# Local TTS binaries, models & audio
-models/
-voices/
-piper/
+# Local TTS binaries, models & audio (leading slash so app/models/ is NEVER ignored!)
+/models/
+/voices/
+/piper/
 *.onnx
 *.onnx.json
 *.wav
