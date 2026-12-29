@@ -47,13 +47,13 @@ class Settings(BaseSettings):
     audio_chunk_duration_ms: int = 250
     max_audio_buffer_seconds: int = 6
     max_audio_payload_bytes: int = 524288  # 512 KB per WebSocket chunk
-    vad_energy_threshold: float = 0.015
-    vad_silence_ms: int = 600
+    vad_energy_threshold: float = 0.022
+    vad_silence_ms: int = 850
     processing_timeout_seconds: float = 30.0
     stt_timeout_seconds: float = 30.0
     translation_timeout_seconds: float = 25.0
     tts_timeout_seconds: float = 45.0
-    audio_queue_max_size: int = 3
+    audio_queue_max_size: int = 6
 
     # Rate limiting
     rate_limit_per_minute: int = 60

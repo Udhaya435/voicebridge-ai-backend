@@ -8,12 +8,50 @@ Uses Groq's OpenAI-compatible audio transcription API with:
 """
 import asyncio
 import logging
+import re
 from typing import Dict, Optional
 
 from app.core.config import Settings
 from app.core.security import TranslationPipelineError
 
 logger = logging.getLogger(__name__)
+
+# Common Whisper hallucinations triggered on silence or mobile background noise
+_HALLUCINATION_PHRASES = {
+    "thank you",
+    "thank you.",
+    "thanks for watching",
+    "thanks for watching.",
+    "thank you for watching.",
+    "please subscribe",
+    "subtitles by",
+    "the",
+    "the.",
+    "you",
+    "you.",
+    "bye.",
+    "bye",
+    "hmm",
+    "uh",
+    "...",
+}
+
+# Characters from unrelated European scripts (e.g. Icelandic þ/ð) hallucinated during auto-detect
+_UNEXPECTED_FOREIGN_CHARS = re.compile(r"[þðæøåßłžšđčć]|[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\u0400-\u04ff]")
+
+
+def _is_likely_hallucination(text: str, source_language: str) -> bool:
+    cleaned = text.strip()
+    if len(cleaned) < 2:
+        return True
+    normalized = cleaned.lower().strip(".,!?;:\"' ")
+    if normalized in _HALLUCINATION_PHRASES or cleaned.lower() in _HALLUCINATION_PHRASES:
+        return True
+    # Drop random non-Indic / non-ASCII script hallucinations when user chose an Indic language or English
+    if source_language in ("ta", "tanglish", "hi", "te", "ml", "kn", "en"):
+        if _UNEXPECTED_FOREIGN_CHARS.search(cleaned):
+            return True
+    return False
 
 TANGLISH_PROMPT = (
     "Conversation may mix Tamil and English (Tanglish). "
@@ -79,7 +117,10 @@ class GroqWhisperSTT:
             whisper_lang = source_language
             prompt = TANGLISH_PROMPT
         elif source_language == "tanglish":
-            whisper_lang = None
+            # Force Tamil ('ta') instead of None so Whisper does NOT hallucinate
+            # unrelated languages (e.g. Icelandic) on noisy mobile microphones.
+            # English technical terms are still preserved via TANGLISH_PROMPT.
+            whisper_lang = "ta"
             prompt = TANGLISH_PROMPT
         elif source_language == "en":
             whisper_lang = "en"
@@ -110,7 +151,11 @@ class GroqWhisperSTT:
                 client.audio.transcriptions.create(**kwargs),
                 timeout=stt_timeout,
             )
-            return (getattr(result, "text", "") or "").strip()
+            text = (getattr(result, "text", "") or "").strip()
+            if _is_likely_hallucination(text, source_language):
+                logger.info("Filtered likely Whisper hallucination for lang=%s: %r", source_language, text)
+                return ""
+            return text
         except asyncio.TimeoutError as exc:
             logger.warning(
                 "Groq Whisper STT timed out after %.1fs (bytes=%d, model=%s).",

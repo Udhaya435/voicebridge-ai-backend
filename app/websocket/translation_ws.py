@@ -257,26 +257,25 @@ async def translation_websocket(
         conn.latest_utterance_id += 1
         uid = conn.latest_utterance_id
 
-        # Backpressure: drop OLDEST queued utterance instead of aborting an in-flight STT request
+        # Backpressure: drop OLDEST queued utterance gracefully so real-time audio never stalls
         if utterance_queue.full():
             try:
                 dropped = utterance_queue.get_nowait()
                 utterance_queue.task_done()
                 logger.info(
-                    "Audio queue full for %s; dropped stale utterance=%s",
+                    "Audio queue full for %s; dropped older utterance=%s (normal during rapid speech/noise)",
                     participant_id,
                     dropped[1],
                 )
             except asyncio.QueueEmpty:
                 pass
+            # Send a non-blocking status event instead of a scary red error banner
             asyncio.create_task(
                 conn.send_json_safe(
                     {
-                        "type": "error",
-                        "stage": "queue",
-                        "code": "AUDIO_QUEUE_OVERFLOW",
-                        "message": "Translation queue was busy; skipped an older utterance to stay real-time.",
-                        "original_audio_blocked": True,
+                        "type": "processing_status",
+                        "stage": "stt",
+                        "utterance_id": uid,
                     }
                 )
             )

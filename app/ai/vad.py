@@ -57,10 +57,10 @@ class VADUtteranceBuffer:
     """Accumulates short PCM16 chunks and emits complete utterances on silence or max duration."""
 
     sample_rate: int = 16000
-    energy_threshold: float = 0.015
-    silence_ms: int = 600
+    energy_threshold: float = 0.022
+    silence_ms: int = 850
     max_buffer_seconds: int = 6
-    min_utterance_ms: int = 300
+    min_utterance_ms: int = 500
 
     _buffer: bytearray = field(default_factory=bytearray)
     _is_speaking: bool = False

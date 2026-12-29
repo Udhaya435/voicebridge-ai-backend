@@ -200,3 +200,14 @@ def test_livekit_token_blocks_microphone_publish_source():
         display_name="Test User",
     )
     assert isinstance(token_str, str) and len(token_str) > 20
+
+
+def test_whisper_hallucination_filter_blocks_foreign_noise():
+    from app.ai.stt import _is_likely_hallucination
+
+    assert _is_likely_hallucination("Hún er hún það.", "tanglish") is True
+    assert _is_likely_hallucination("Thank you.", "ta") is True
+    assert _is_likely_hallucination("The", "en") is True
+    assert _is_likely_hallucination("Vanakkam, API server ready", "tanglish") is False
+    assert _is_likely_hallucination("வணக்கம், எப்படி இருக்கீங்க?", "ta") is False
+    assert _is_likely_hallucination("The React frontend is working.", "en") is False
