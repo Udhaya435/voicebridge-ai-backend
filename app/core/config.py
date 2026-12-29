@@ -44,12 +44,16 @@ class Settings(BaseSettings):
     piper_tamil_model_path: str = "voices/ta_IN-model.onnx"
 
     # Audio & Pipeline settings
-    audio_chunk_duration_ms: int = 500
-    max_audio_buffer_seconds: int = 5
+    audio_chunk_duration_ms: int = 250
+    max_audio_buffer_seconds: int = 6
     max_audio_payload_bytes: int = 524288  # 512 KB per WebSocket chunk
     vad_energy_threshold: float = 0.015
-    vad_silence_ms: int = 700
-    processing_timeout_seconds: float = 15.0
+    vad_silence_ms: int = 600
+    processing_timeout_seconds: float = 30.0
+    stt_timeout_seconds: float = 30.0
+    translation_timeout_seconds: float = 25.0
+    tts_timeout_seconds: float = 45.0
+    audio_queue_max_size: int = 3
 
     # Rate limiting
     rate_limit_per_minute: int = 60

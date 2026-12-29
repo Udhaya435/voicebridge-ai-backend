@@ -100,10 +100,23 @@ class PiperTTSEngine:
             ) from exc
 
 
-class IndicTTSEngine:
-    """AI4Bharat Indic-TTS / IndicF5 HTTP service adapter for Tamil speech generation."""
+_shared_httpx_client: httpx.AsyncClient | None = None
 
-    def __init__(self, endpoint_url: str, timeout: float = 15.0):
+
+def _get_shared_httpx_client(timeout: float) -> httpx.AsyncClient:
+    global _shared_httpx_client
+    if _shared_httpx_client is None or _shared_httpx_client.is_closed:
+        _shared_httpx_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(timeout, connect=10.0),
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        )
+    return _shared_httpx_client
+
+
+class IndicTTSEngine:
+    """AI4Bharat Indic-TTS / IndicF5 / Modal HTTP service adapter with pooled keep-alive HTTP."""
+
+    def __init__(self, endpoint_url: str, timeout: float = 45.0):
         self.endpoint_url = endpoint_url
         self.timeout = timeout
 
@@ -113,16 +126,17 @@ class IndicTTSEngine:
                 stage="tts",
                 code="INDIC_TTS_NOT_CONFIGURED",
                 message=(
-                    "Tamil TTS endpoint is not configured. Start your AI4Bharat Indic-TTS / IndicF5 "
-                    "service and set INDIC_TTS_URL in backend/.env."
+                    "Indic TTS endpoint is not configured. Start your TTS service "
+                    "and set INDIC_TTS_URL in backend/.env."
                 ),
             )
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(
-                    self.endpoint_url,
-                    json={"text": text, "language": language},
-                )
+            client = _get_shared_httpx_client(self.timeout)
+            response = await client.post(
+                self.endpoint_url,
+                json={"text": text, "language": language},
+                timeout=self.timeout,
+            )
             if response.status_code != 200 or not response.content:
                 raise TranslationPipelineError(
                     stage="tts",
@@ -164,19 +178,20 @@ class TTSRouter:
 
     def __init__(self, settings: Settings):
         self.settings = settings
+        tts_timeout = max(settings.tts_timeout_seconds, settings.processing_timeout_seconds)
         self.english_piper = PiperTTSEngine(
             executable=settings.piper_executable,
             model_path=settings.piper_english_model_path,
-            timeout=settings.processing_timeout_seconds,
+            timeout=tts_timeout,
         )
         self.tamil_indic = IndicTTSEngine(
             endpoint_url=settings.indic_tts_url,
-            timeout=settings.processing_timeout_seconds,
+            timeout=tts_timeout,
         )
         self.tamil_piper = PiperTTSEngine(
             executable=settings.piper_executable,
             model_path=settings.piper_tamil_model_path,
-            timeout=settings.processing_timeout_seconds,
+            timeout=tts_timeout,
         )
 
     async def synthesize(self, text: str, target_language: str) -> SynthesizedAudio:

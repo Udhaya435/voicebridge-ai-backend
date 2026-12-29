@@ -60,10 +60,13 @@ Rules:
     )
 
 
+# Shared Gemini client cache keyed by api_key for HTTP connection reuse
+_gemini_clients: dict[str, object] = {}
+
+
 class GeminiTranslator:
     def __init__(self, settings: Settings):
         self.settings = settings
-        self._client = None
 
     def _get_client(self):
         if not self.settings.is_gemini_configured:
@@ -72,11 +75,13 @@ class GeminiTranslator:
                 code="GEMINI_NOT_CONFIGURED",
                 message="Gemini API key is not configured on the backend. Add GEMINI_API_KEY in backend/.env.",
             )
-        if self._client is None:
+        client = _gemini_clients.get(self.settings.gemini_api_key)
+        if client is None:
             from google import genai
 
-            self._client = genai.Client(api_key=self.settings.gemini_api_key)
-        return self._client
+            client = genai.Client(api_key=self.settings.gemini_api_key)
+            _gemini_clients[self.settings.gemini_api_key] = client
+        return client
 
     async def translate(
         self,
@@ -95,6 +100,10 @@ class GeminiTranslator:
         try:
             from google.genai import types
 
+            tr_timeout = max(
+                self.settings.translation_timeout_seconds,
+                self.settings.processing_timeout_seconds,
+            )
             response = await asyncio.wait_for(
                 client.aio.models.generate_content(
                     model=self.settings.gemini_model,
@@ -105,7 +114,7 @@ class GeminiTranslator:
                         max_output_tokens=256,
                     ),
                 ),
-                timeout=self.settings.processing_timeout_seconds,
+                timeout=tr_timeout,
             )
             translated = (response.text or "").strip()
             return translated
