@@ -167,11 +167,17 @@ def api_get_livekit_token(
         allow_rejoin=True,
     )
     room_name = f"voicebridge-{meeting.meeting_code}"
+    translation_enabled = (
+        meeting.configuration.translation_enabled
+        if meeting.configuration is not None
+        else True
+    )
     token = create_participant_token(
         settings=get_settings(),
         room_name=room_name,
         participant_identity=participant.participant_id,
         display_name=participant.display_name,
+        allow_microphone=not translation_enabled,
     )
     return LiveKitTokenResponse(
         token=token,

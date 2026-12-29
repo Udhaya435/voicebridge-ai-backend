@@ -19,8 +19,16 @@ def create_participant_token(
     room_name: str,
     participant_identity: str,
     display_name: str,
+    allow_microphone: bool = False,
 ) -> str:
-    """Create a secure LiveKit JWT token that permits video/screenshare ONLY (no mic audio)."""
+    """Create a secure LiveKit JWT token.
+
+    - AI Translation Mode (allow_microphone=False, default):
+      Strictly blocks `microphone` at the SFU permission layer so original voice
+      can NEVER be transmitted directly to the remote participant.
+    - Normal Call Mode (allow_microphone=True, explicit user opt-in only):
+      Permits standard direct microphone audio like Google Meet.
+    """
     if not settings.livekit_api_key or not settings.livekit_api_secret:
         raise VoiceBridgeError(
             code="LIVEKIT_NOT_CONFIGURED",
@@ -31,18 +39,17 @@ def create_participant_token(
     try:
         from livekit import api as lk_api
 
-        # Enforce server-side privacy: NEVER grant microphone publish permission.
+        sources = ["camera", "screen_share", "screen_share_audio"]
+        if allow_microphone:
+            sources.append("microphone")
+
         grants = lk_api.VideoGrants(
             room_join=True,
             room=room_name,
             can_publish=True,
             can_subscribe=True,
             can_publish_data=False,
-            can_publish_sources=[
-                "camera",
-                "screen_share",
-                "screen_share_audio",
-            ],
+            can_publish_sources=sources,
         )
 
         token = (

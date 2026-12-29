@@ -118,3 +118,34 @@ def test_invalid_language_pair_rejected():
         },
     )
     assert res.status_code == 422
+
+
+def test_normal_call_mode_allows_microphone_in_livekit_token():
+    """Explicit Normal Call mode (translation_enabled=False) permits direct mic audio."""
+    create_res = client.post(
+        "/api/meetings",
+        json={"translation_enabled": False, "audio_quality": "standard"},
+    )
+    assert create_res.status_code == 201
+    code = create_res.json()["meeting_code"]
+
+    join_res = client.post(
+        f"/api/meetings/{code}/join",
+        json={
+            "display_name": "Normal User",
+            "input_language": "en",
+            "output_language": "ta",
+        },
+    )
+    assert join_res.status_code == 200
+    pid = join_res.json()["participant"]["participant_id"]
+
+    lk_res = client.get(
+        f"/api/meetings/{code}/livekit-token",
+        params={"participant_id": pid},
+    )
+    assert lk_res.status_code == 200
+    claims = _decode_jwt_payload(lk_res.json()["token"])
+    allowed_sources = claims.get("video", {}).get("canPublishSources", [])
+    assert "microphone" in allowed_sources
+    assert "camera" in allowed_sources
