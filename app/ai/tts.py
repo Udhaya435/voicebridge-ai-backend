@@ -205,7 +205,19 @@ class TTSRouter:
 
         if target_language == "en":
             provider = self.settings.english_tts_provider.lower()
+            if provider in ("indic_tts", "modal_tts"):
+                return await self.tamil_indic.synthesize(cleaned, language="en")
             if provider == "piper":
+                # Prefer fast remote Modal/HTTP TTS automatically if configured on low-CPU cloud hosts
+                if (
+                    self.settings.indic_tts_url
+                    and self.settings.indic_tts_url.startswith("https://")
+                    and "modal.run" in self.settings.indic_tts_url
+                ):
+                    try:
+                        return await self.tamil_indic.synthesize(cleaned, language="en")
+                    except TranslationPipelineError as exc:
+                        logger.warning("Modal English TTS failed (%s), falling back to Piper.", exc.code)
                 return await self.english_piper.synthesize(cleaned)
             raise TranslationPipelineError(
                 stage="tts",
