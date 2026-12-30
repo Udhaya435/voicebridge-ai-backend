@@ -34,6 +34,10 @@ _HALLUCINATION_PHRASES = {
     "hmm",
     "uh",
     "...",
+    "cava",
+    "ça va",
+    "subtitles by",
+    "amara.org",
 }
 
 # Characters from unrelated European scripts (e.g. Icelandic þ/ð) hallucinated during auto-detect
